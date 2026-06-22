@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cálculo Veloz</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0d0d14;
+    --surface: #16161f;
+    --card: #1e1e2e;
+    --accent: #f5a623;
+    --accent2: #e05c5c;
+    --green: #4ade80;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --border: #2a2a3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Fundo animado */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 20%, rgba(245,166,35,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(224,92,92,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  #game {
+    width: 100%;
+    max-width: 420px;
+    padding: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── TELA INICIAL ── */
+  #screen-start {
+    text-align: center;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 2.8rem;
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .logo span { color: var(--accent); }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-bottom: 36px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .difficulty-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  .difficulty-btns {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+
+  .diff-btn {
+    flex: 1;
+    padding: 10px 0;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .diff-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .diff-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0d0d14;
+  }
+
+  .btn-start {
+    width: 100%;
+    padding: 16px;
+    background: var(--accent);
+    color: #0d0d14;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+    text-transform: uppercase;
+  }
+  .btn-start:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-start:active { transform: translateY(0); }
+
+  .highscore-display {
+    margin-top: 24px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .highscore-display strong { color: var(--accent); }
+
+  /* ── TELA DE JOGO ── */
+  #screen-game { display: none; }
+
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .hud-item { text-align: center; }
+  .hud-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .hud-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .hud-value.score-val { color: var(--accent); }
+
+  /* Barra de tempo */
+  .timer-bar-wrap {
+    height: 6px;
+    background: var(--border);
+    border-radius: 99px;
+    margin-bottom: 28px;
+    overflow: hidden;
+  }
+  .timer-bar {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--green);
+    transition: width 0.1s linear, background 0.3s;
+  }
+  .timer-bar.warning { background: var(--accent); }
+  .timer-bar.danger  { background: var(--accent2); }
+
+  /* Card da pergunta */
+  .question-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-bottom: 20px;
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .question-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -1px;
+    transition: opacity 0.15s;
+  }
+
+  .feedback-flash {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s;
+  }
+  .feedback-flash.correct  { background: rgba(74,222,128,0.12); opacity: 1; }
+  .feedback-flash.wrong    { background: rgba(224,92,92,0.12);  opacity: 1; }
+
+  /* Grade de opções */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .opt-btn {
+    padding: 18px 10px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s;
+    position: relative;
+    overflow: hidden;
+  }
+  .opt-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .opt-btn:active:not(:disabled) { transform: translateY(0); }
+  .opt-btn.correct { background: rgba(74,222,128,0.15); border-color: var(--green); color: var(--green); }
+  .opt-btn.wrong   { background: rgba(224,92,92,0.15);  border-color: var(--accent2); color: var(--accent2); }
+  .opt-btn:disabled { cursor: not-allowed; }
+
+  /* streak */
+  .streak-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(245,166,35,0.15);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 99px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    margin-top: 14px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .streak-badge.visible { opacity: 1; }
+
+  /* ── TELA DE FIM ── */
+  #screen-end { display: none; text-align: center; }
+
+  .result-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  .result-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 4rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .result-pts { color: var(--muted); font-size: 0.85rem; margin-bottom: 28px; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .stat-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 8px;
+  }
+  .stat-box .val {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-box .lbl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+
+  .new-record {
+    color: var(--green);
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 16px;
+    letter-spacing: 0.05em;
+  }
+
+  .btn-row { display: flex; gap: 10px; }
+
+  .btn-again {
+    flex: 2;
+    padding: 14px;
+    background: var(--accent);
+    color: #0d0d14;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: opacity 0.1s;
+  }
+  .btn-again:hover { opacity: 0.9; }
+
+  .btn-menu {
+    flex: 1;
+    padding: 14px;
+    background: transparent;
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.1s, color 0.1s;
+  }
+  .btn-menu:hover { border-color: var(--text); color: var(--text); }
+
+  /* Animação de entrada */
+  .fade-in { animation: fadeIn 0.25s ease forwards; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .pop { animation: pop 0.2s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
+
+  /* ── TELA DE SENHA ── */
+  #screen-password {
+    text-align: center;
+  }
+  .lock-icon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+  }
+  .pass-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .pass-subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 28px;
+  }
+  .pass-input {
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 1.3rem;
+    letter-spacing: 0.2em;
+    text-align: center;
+    outline: none;
+    margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .pass-input:focus { border-color: var(--accent); }
+  .pass-input.error { border-color: var(--accent2); animation: shake 0.3s ease; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-8px)}
+    75%{transform:translateX(8px)}
+  }
+  .pass-error {
+    color: var(--accent2);
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+    min-height: 18px;
+  }
+  .btn-enter {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #0d0d14;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: opacity 0.1s;
+  }
+  .btn-enter:hover { opacity: 0.9; }
+</style>
+</head>
+<body>
+<div id="game">
+
+  <!-- ── TELA DE SENHA ── -->
+  <div id="screen-password" class="fade-in">
+    <div class="lock-icon">🔒</div>
+    <div class="pass-title">Acesso Restrito</div>
+    <div class="pass-subtitle">Digite a senha para jogar</div>
+    <input class="pass-input" id="pass-input" type="password" maxlength="20" placeholder="••••" autocomplete="off" />
+    <div class="pass-error" id="pass-error"></div>
+    <button class="btn-enter" id="btn-enter">ENTRAR</button>
+  </div>
+
+  <!-- ── TELA INICIAL ── -->
+  <div id="screen-start" class="fade-in" style="display:none">
+    <div class="logo">CÁLCULO<br><span>VELOZ</span></div>
+    <div class="tagline">Raciocínio rápido</div>
+
+    <div class="difficulty-label">Dificuldade</div>
+    <div class="difficulty-btns">
+      <button class="diff-btn active" data-diff="easy">Fácil</button>
+      <button class="diff-btn" data-diff="medium">Médio</button>
+      <button class="diff-btn" data-diff="hard">Difícil</button>
+    </div>
+
+    <button class="btn-start" id="btn-start">▶ JOGAR</button>
+    <div class="highscore-display" id="hs-display"></div>
+  </div>
+
+  <!-- ── TELA DE JOGO ── -->
+  <div id="screen-game">
+    <div class="hud">
+      <div class="hud-item">
+        <div class="hud-label">Pontos</div>
+        <div class="hud-value score-val" id="hud-score">0</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">Rodada</div>
+        <div class="hud-value" id="hud-round">1/10</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">Vidas</div>
+        <div class="hud-value" id="hud-lives">❤️❤️❤️</div>
+      </div>
+    </div>
+
+    <div class="timer-bar-wrap">
+      <div class="timer-bar" id="timer-bar"></div>
+    </div>
+
+    <div class="question-card">
+      <div class="feedback-flash" id="feedback-flash"></div>
+      <div class="question-text" id="question-text">?</div>
+    </div>
+
+    <div class="options-grid" id="options-grid"></div>
+
+    <div style="text-align:center">
+      <div class="streak-badge" id="streak-badge">🔥 <span id="streak-num">0</span>× seguidas</div>
+    </div>
+  </div>
+
+  <!-- ── TELA DE FIM ── -->
+  <div id="screen-end">
+    <div class="result-title">Resultado</div>
+    <div class="result-score" id="final-score">0</div>
+    <div class="result-pts">pontos</div>
+    <div class="new-record" id="new-record" style="display:none">🏆 Novo recorde!</div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="val" id="stat-correct">0</div>
+        <div class="lbl">Acertos</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-wrong">0</div>
+        <div class="lbl">Erros</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-streak">0</div>
+        <div class="lbl">Sequência</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-again" id="btn-again">↺ JOGAR DE NOVO</button>
+      <button class="btn-menu" id="btn-menu">Menu</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const ROUNDS = 10;
+const CONFIGS = {
+  easy:   { time: 8000,  ops: ['+','-'],       maxNum: 20,  wrongRange: 5  },
+  medium: { time: 6000,  ops: ['+','-','×'],    maxNum: 30,  wrongRange: 8  },
+  hard:   { time: 4500,  ops: ['+','-','×','÷'],maxNum: 40,  wrongRange: 12 },
+};
+
+let difficulty = 'easy';
+let score, round, lives, streak, maxStreak, correct, wrong;
+let timerInterval, timerStart, timerDuration;
+let answered;
+
+// ── Senha ──
+const SENHA = '2030';
+
+function checkPassword() {
+  const input = document.getElementById('pass-input');
+  const erro = document.getElementById('pass-error');
+  if (input.value === SENHA) {
+    document.getElementById('screen-password').style.display = 'none';
+    show('start');
+  } else {
+    erro.textContent = 'Senha incorreta. Tente novamente.';
+    input.classList.add('error');
+    input.value = '';
+    setTimeout(() => input.classList.remove('error'), 400);
+  }
+}
+
+document.getElementById('btn-enter').addEventListener('click', checkPassword);
+document.getElementById('pass-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkPassword();
+});
+
+// ── Elementos ──
+const screens = {
+  start: document.getElementById('screen-start'),
+  game:  document.getElementById('screen-game'),
+  end:   document.getElementById('screen-end'),
+};
+
+function show(name) {
+  Object.values(screens).forEach(s => s.style.display = 'none');
+  screens[name].style.display = 'block';
+  screens[name].classList.add('fade-in');
+  setTimeout(() => screens[name].classList.remove('fade-in'), 300);
+}
+
+// ── Dificuldade ──
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+    updateHsDisplay();
+  });
+});
+
+function getHs(diff) {
+  return parseInt(localStorage.getItem('cv_hs_' + diff) || '0');
+}
+function setHs(diff, val) {
+  localStorage.setItem('cv_hs_' + diff, val);
+}
+function updateHsDisplay() {
+  const hs = getHs(difficulty);
+  const el = document.getElementById('hs-display');
+  el.innerHTML = hs ? `Recorde: <strong>${hs} pts</strong>` : '';
+}
+updateHsDisplay();
+
+// ── Geração de questões ──
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function generateQuestion(cfg) {
+  const ops = cfg.ops;
+  const op = ops[Math.floor(Math.random() * ops.length)];
+  let a, b, answer, display;
+
+  if (op === '+') {
+    a = randInt(1, cfg.maxNum); b = randInt(1, cfg.maxNum);
+    answer = a + b; display = `${a} + ${b}`;
+  } else if (op === '-') {
+    a = randInt(1, cfg.maxNum); b = randInt(1, a);
+    answer = a - b; display = `${a} − ${b}`;
+  } else if (op === '×') {
+    a = randInt(2, 12); b = randInt(2, 12);
+    answer = a * b; display = `${a} × ${b}`;
+  } else { // ÷
+    b = randInt(2, 10); answer = randInt(2, 10);
+    a = b * answer; display = `${a} ÷ ${b}`;
+  }
+
+  // Opções erradas únicas
+  const wrongs = new Set();
+  while (wrongs.size < 3) {
+    let w = answer + randInt(-cfg.wrongRange, cfg.wrongRange);
+    if (w !== answer && w > 0) wrongs.add(w);
+  }
+
+  const options = [answer, ...wrongs].sort(() => Math.random() - 0.5);
+  return { display, answer, options };
+}
+
+// ── Início ──
+document.getElementById('btn-start').addEventListener('click', startGame);
+
+function startGame() {
+  const cfg = CONFIGS[difficulty];
+  score = 0; round = 0; lives = 3; streak = 0; maxStreak = 0;
+  correct = 0; wrong = 0;
+  updateHUD();
+  show('game');
+  nextQuestion();
+}
+
+function updateHUD() {
+  document.getElementById('hud-score').textContent = score;
+  document.getElementById('hud-round').textContent = `${round + 1}/${ROUNDS}`;
+  document.getElementById('hud-lives').textContent = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
+}
+
+function nextQuestion() {
+  if (round >= ROUNDS || lives <= 0) { endGame(); return; }
+  answered = false;
+
+  const cfg = CONFIGS[difficulty];
+  const q = generateQuestion(cfg);
+
+  document.getElementById('question-text').textContent = q.display;
+  document.getElementById('hud-round').textContent = `${round + 1}/${ROUNDS}`;
+
+  // Limpar feedback
+  const ff = document.getElementById('feedback-flash');
+  ff.className = 'feedback-flash';
+
+  // Opções
+  const grid = document.getElementById('options-grid');
+  grid.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.textContent = opt;
+    btn.addEventListener('click', () => handleAnswer(btn, opt, q.answer, cfg));
+    grid.appendChild(btn);
+  });
+
+  // Timer
+  startTimer(cfg.time, q.answer, cfg);
+}
+
+function startTimer(duration, answer, cfg) {
+  timerDuration = duration;
+  timerStart = performance.now();
+  const bar = document.getElementById('timer-bar');
+
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const elapsed = performance.now() - timerStart;
+    const pct = Math.max(0, 1 - elapsed / timerDuration);
+    bar.style.width = (pct * 100) + '%';
+    bar.className = 'timer-bar' + (pct < 0.25 ? ' danger' : pct < 0.5 ? ' warning' : '');
+
+    if (pct <= 0) {
+      clearInterval(timerInterval);
+      if (!answered) timeOut(answer);
+    }
+  }, 50);
+}
+
+function handleAnswer(btn, chosen, answer, cfg) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+
+  const allBtns = document.querySelectorAll('.opt-btn');
+  allBtns.forEach(b => { b.disabled = true; if (parseInt(b.textContent) === answer) b.classList.add('correct'); });
+
+  const ff = document.getElementById('feedback-flash');
+
+  if (chosen === answer) {
+    btn.classList.add('correct');
+    ff.className = 'feedback-flash correct';
+    streak++;
+    if (streak > maxStreak) maxStreak = streak;
+    correct++;
+
+    const elapsed = performance.now() - timerStart;
+    const timeBonus = Math.round((1 - elapsed / timerDuration) * 30);
+    const streakBonus = streak >= 3 ? streak * 5 : 0;
+    const pts = 10 + timeBonus + streakBonus;
+    score += pts;
+    updateStreakBadge();
+  } else {
+    btn.classList.add('wrong');
+    ff.className = 'feedback-flash wrong';
+    streak = 0;
+    lives--;
+    wrong++;
+    updateStreakBadge();
+  }
+
+  updateHUD();
+  document.getElementById('hud-score').classList.add('pop');
+  setTimeout(() => document.getElementById('hud-score').classList.remove('pop'), 200);
+
+  round++;
+  setTimeout(() => {
+    ff.className = 'feedback-flash';
+    if (lives <= 0 || round >= ROUNDS) endGame();
+    else nextQuestion();
+  }, 600);
+}
+
+function timeOut(answer) {
+  if (answered) return;
+  answered = true;
+  const allBtns = document.querySelectorAll('.opt-btn');
+  allBtns.forEach(b => { b.disabled = true; if (parseInt(b.textContent) === answer) b.classList.add('correct'); });
+  streak = 0; lives--; wrong++;
+  updateStreakBadge();
+  updateHUD();
+  round++;
+  setTimeout(() => {
+    if (lives <= 0 || round >= ROUNDS) endGame();
+    else nextQuestion();
+  }, 700);
+}
+
+function updateStreakBadge() {
+  const badge = document.getElementById('streak-badge');
+  const num = document.getElementById('streak-num');
+  num.textContent = streak;
+  badge.classList.toggle('visible', streak >= 2);
+}
+
+// ── Fim ──
+function endGame() {
+  show('end');
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('stat-correct').textContent = correct;
+  document.getElementById('stat-wrong').textContent = wrong;
+  document.getElementById('stat-streak').textContent = maxStreak;
+
+  const prev = getHs(difficulty);
+  if (score > prev) {
+    setHs(difficulty, score);
+    document.getElementById('new-record').style.display = 'block';
+  } else {
+    document.getElementById('new-record').style.display = 'none';
+  }
+}
+
+document.getElementById('btn-again').addEventListener('click', startGame);
+document.getElementById('btn-menu').addEventListener('click', () => {
+  show('start'); updateHsDisplay();
+});
+</script>
+</body>
+</html>
